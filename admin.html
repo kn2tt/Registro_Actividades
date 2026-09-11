@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <title>
+        Admin Panel
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="./assets/css/admin.css"
+    >
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+</head>
+
+<body>
+
+<div class="admin-layout">
+
+    <!-- SIDEBAR -->
+
+    <aside class="sidebar">
+
+        <h4>
+            Admin Panel
+        </h4>
+
+        <button
+            class="menu-btn"
+            data-view="dashboard"
+        >
+            📊 Dashboard
+        </button>
+
+        <button
+            class="menu-btn active"
+            data-view="actividades"
+        >
+            📋 Actividades
+        </button>
+
+        <button
+            class="menu-btn"
+            data-view="usuarios"
+        >
+            👤 Usuarios
+        </button>
+
+        <button
+            class="menu-btn"
+            data-view="personal"
+        >
+            👷 Personal
+        </button>
+
+        <button
+            class="menu-btn"
+            data-view="clientes"
+        >
+            🏢 Clientes, Proyectos y Sites
+        </button>
+
+        <button
+            class="menu-btn"
+            data-view="tipoActividad"
+        >
+            🏷️ Tipos de Actividades
+        </button>
+
+        <button
+            class="menu-btn"
+            data-view="equipos"
+        >
+            🖥️ Equipos
+        </button>
+
+        <button
+            id="btnLogout"
+            class="btn btn-danger logout-btn"
+        >
+            🚪 Cerrar sesión
+        </button>
+
+    </aside>
+
+    <!-- CONTENIDO -->
+
+    <main class="content">
+
+        <div id="viewContainer">
+
+            <div
+                id="initialLoading"
+                class="d-flex flex-column justify-content-center align-items-center"
+                style="min-height: 70vh;"
+            >
+
+                <div
+                    class="spinner-border text-primary mb-3"
+                    role="status"
+                >
+                    <span class="visually-hidden">
+                        Cargando...
+                    </span>
+                </div>
+
+                <h5 class="mb-1">
+                    Verificando sesión
+                </h5>
+
+                <p class="text-muted mb-0">
+                    Autenticando usuario...
+                </p>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+<!-- ===================================== -->
+<!-- MODAL DETALLE ACTIVIDAD -->
+<!-- ===================================== -->
+
+<div
+    id="detalleActividadModal"
+    class="modal-evidencias"
+>
+
+    <div class="modal-content">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+
+            <h5 class="m-0">
+                Detalle de actividad
+            </h5>
+
+            <button
+                id="cerrarDetalleBtn"
+                class="btn btn-sm btn-danger"
+            >
+                ✕
+            </button>
+
+        </div>
+
+
+        <div 
+            id="detalleActividadBody"
+            class="modal-body"
+        ></div>
+
+
+    </div>
+
+</div>
+
+<!-- ===================================== -->
+<!-- MODAL EVIDENCIAS -->
+<!-- ===================================== -->
+
+<div
+    id="evidenciasModal"
+    class="modal-evidencias"
+>
+
+    <div class="modal-content">
+
+        <!-- HEADER -->
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+
+            <h5 class="m-0">
+                Evidencias
+            </h5>
+
+            <button
+                id="cerrarModalBtn"
+                class="btn btn-sm btn-danger"
+            >
+                ✕
+            </button>
+
+        </div>
+
+        <!-- BODY -->
+
+        <div id="evidenciasBody"></div>
+
+    </div>
+
+</div>
+
+<!-- ===================================== -->
+<!-- MODAL ZIP -->
+<!-- ===================================== -->
+
+<div
+    id="zipModal"
+    class="modal-evidencias"
+>
+
+    <div
+        class="modal-content zip-modal"
+    >
+
+        <h5 class="mb-3">
+            Nombre del ZIP
+        </h5>
+
+        <input
+            type="text"
+            id="zipNameInput"
+            placeholder="Ingrese nombre"
+        >
+
+        <div class="zip-buttons">
+
+            <button
+                id="cancelarZipBtn"
+                class="btn btn-secondary"
+            >
+                Cancelar
+            </button>
+
+            <button
+                id="confirmarZipBtn"
+                class="btn btn-success"
+            >
+                Descargar
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ===================================== -->
+<!-- MODAL EXCEL -->
+<!-- ===================================== -->
+
+<div
+    id="excelModal"
+    class="modal-evidencias"
+>
+
+    <div
+        class="modal-content zip-modal"
+    >
+
+        <h5 class="mb-3">
+            Nombre del Excel
+        </h5>
+
+        <input
+            type="text"
+            id="excelNameInput"
+            placeholder="Ingrese nombre"
+        >
+
+        <div class="zip-buttons">
+
+            <button
+                id="cancelarExcelBtn"
+                class="btn btn-secondary"
+            >
+                Cancelar
+            </button>
+
+            <button
+                id="confirmarExcelBtn"
+                class="btn btn-success"
+            >
+                Descargar
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ===================================== -->
+<!-- SCRIPTS -->
+<!-- ===================================== -->
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<script
+    type="module"
+    src="./app/controllers/adminController.js"
+></script>
+
+<script>
+
+    const modal =
+        document.getElementById(
+            "evidenciasModal"
+        );
+
+    const cerrarBtn =
+        document.getElementById(
+            "cerrarModalBtn"
+        );
+
+    cerrarBtn.addEventListener(
+        "click",
+        () => {
+
+            modal.style.display =
+                "none";
+
+        }
+    );
+
+    window.addEventListener(
+        "click",
+        (e) => {
+
+            if (e.target === modal) {
+
+                modal.style.display =
+                    "none";
+
+            }
+
+        }
+    );
+
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</body>
+
+</html>
