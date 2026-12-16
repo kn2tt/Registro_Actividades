@@ -17,6 +17,22 @@ const privateKey =
     process.env.FIREBASE_PRIVATE_KEY
         ?.replace(/\\n/g, "\n");
 
+    console.log(
+        "RUNTIME:",
+        process.version,
+        "PLATFORM:",
+        process.platform
+    );
+
+    console.log(
+        "FIREBASE ADMIN:",
+        typeof initializeApp,
+        "PRIVATE KEY:",
+        privateKey
+            ? "PRESENTE"
+            : "AUSENTE"
+    );
+
 if (getApps().length === 0) {
 
     initializeApp({

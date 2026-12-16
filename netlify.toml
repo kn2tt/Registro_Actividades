@@ -1,2 +1,7 @@
 [functions]
     directory = "netlify/functions"
+    external_node_modules = ["firebase-admin"]
+    node_bundler = "esbuild"
+
+[build.environment]
+    NODE_VERSION = "22"

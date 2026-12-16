@@ -259,6 +259,9 @@ let evidenciasSeleccionadas = [];
 let todosLosSites = [];
 let personalSeleccionado = [];
 
+let siteManual = false;
+
+
 window.personalSeleccionado = personalSeleccionado;
 window.actividadesSeleccionadas = actividadesSeleccionadas;
 
@@ -350,7 +353,6 @@ window.eliminarPersonal =
 };
 
 // ===============================
-// // ===============================
 // PERSONAL - BUSCADOR + CHECKBOX
 // ===============================
 
@@ -939,9 +941,22 @@ function cargarSitesCliente(clienteNombre) {
         site => site.clienteNombre === clienteNombre
     );
 
+    siteManual = false;
+
     siteSelect.innerHTML =
         `<option value="">
             Seleccione un site
+        </option>
+
+        <option
+            value="__SITE_MANUAL__"
+            style="
+                background-color: #ffffff;
+                color: #0d6efd;
+                font-weight: 500;
+            "
+        >
+            + Ingresar Site manualmente
         </option>` +
 
         filtrados.map(site => `
@@ -949,6 +964,106 @@ function cargarSitesCliente(clienteNombre) {
                 ${site.codigo} - ${site.nombre}
             </option>
         `).join("");
+
+    const contenedorManual =
+        document.getElementById("siteManualContainer");
+
+    if (contenedorManual) {
+
+        contenedorManual.classList.add("d-none");
+
+        const input =
+            document.getElementById("siteManualNombre");
+
+        if (input) {
+            input.value = "";
+            input.required = false;
+        }
+    }
+}
+
+function inicializarSiteManual() {
+
+    const contenedorSite =
+        siteSelect.parentElement;
+
+    let contenedorManual =
+        document.getElementById("siteManualContainer");
+
+    if (!contenedorManual) {
+
+        contenedorManual =
+            document.createElement("div");
+
+        contenedorManual.id =
+            "siteManualContainer";
+
+        contenedorManual.className =
+            "mt-3 d-none";
+
+        contenedorManual.innerHTML = `
+
+            <label
+                for="siteManualNombre"
+                class="form-label"
+            >
+                Nombre del Site
+            </label>
+
+            <input
+                type="text"
+                id="siteManualNombre"
+                class="form-control"
+                placeholder="Ejemplo: Miraflores"
+            >
+
+            <small class="text-muted">
+                Ingrese solamente el nombre del Site.
+            </small>
+        `;
+
+        contenedorSite.appendChild(
+            contenedorManual
+        );
+    }
+
+    siteSelect.addEventListener(
+        "change",
+        () => {
+
+            const esManual =
+                siteSelect.value === "__SITE_MANUAL__";
+
+            siteManual = esManual;
+
+            const input =
+                document.getElementById(
+                    "siteManualNombre"
+                );
+
+            if (!input) return;
+
+            if (esManual) {
+
+                contenedorManual.classList.remove(
+                    "d-none"
+                );
+
+                input.required = true;
+
+                input.focus();
+
+            } else {
+
+                contenedorManual.classList.add(
+                    "d-none"
+                );
+
+                input.required = false;
+                input.value = "";
+            }
+        }
+    );
 }
 
 // ===============================
@@ -984,6 +1099,8 @@ document.querySelectorAll("input[name='culminado']").forEach(radio => {
 
 let equipoSeleccionado = null;
 
+let equipoManual = false;
+let requiereSerialManual = false;
 
 // ===============================
 // RENDER DROPDOWN EQUIPOS
@@ -992,7 +1109,6 @@ let equipoSeleccionado = null;
 function renderEquiposDropdown(
     filtro = ""
 ) {
-
     equipoDropdown.innerHTML = "";
 
     if (!Array.isArray(equipos)) {
@@ -1003,11 +1119,6 @@ function renderEquiposDropdown(
         filtro
             .trim()
             .toLowerCase();
-
-
-    // ===============================
-    // FILTRAR POR NOMBRE O P/N
-    // ===============================
 
     const resultados =
         equipos.filter(e => {
@@ -1024,9 +1135,37 @@ function renderEquiposDropdown(
                 nombre.includes(texto) ||
                 partNumber.includes(texto)
             );
-
         });
 
+    // ===============================
+    // INGRESAR EQUIPO MANUALMENTE
+    // ===============================
+
+    const opcionManual =
+        document.createElement("div");
+
+    opcionManual.className =
+        "selector-option";
+
+    opcionManual.innerHTML = `
+        <div
+            class="w-100 text-primary fw-semibold"
+            style="cursor:pointer;"
+        >
+            + Ingresar equipo manualmente
+        </div>
+    `;
+
+    opcionManual.addEventListener(
+        "click",
+        () => {
+            activarEquipoManual();
+        }
+    );
+
+    equipoDropdown.appendChild(
+        opcionManual
+    );
 
     // ===============================
     // SIN RESULTADOS
@@ -1034,13 +1173,18 @@ function renderEquiposDropdown(
 
     if (resultados.length === 0) {
 
-        equipoDropdown.innerHTML = `
+        const sinResultados =
+            document.createElement("div");
 
-            <div class="selector-empty">
-                No encontrado
-            </div>
+        sinResultados.className =
+            "selector-empty";
 
-        `;
+        sinResultados.innerHTML =
+            "No encontrado";
+
+        equipoDropdown.appendChild(
+            sinResultados
+        );
 
         equipoDropdown.classList.add(
             "show"
@@ -1048,7 +1192,6 @@ function renderEquiposDropdown(
 
         return;
     }
-
 
     // ===============================
     // MOSTRAR RESULTADOS
@@ -1062,7 +1205,6 @@ function renderEquiposDropdown(
                     .replace(/\s+/g, "_")
                     .replace(/[^\w-]/g, "")}`;
 
-
             const item =
                 document.createElement(
                     "div"
@@ -1071,15 +1213,12 @@ function renderEquiposDropdown(
             item.className =
                 "selector-option";
 
-
             item.innerHTML = `
-
                 <div
                     id="${id}"
                     class="w-100"
                     style="cursor:pointer;"
                 >
-
                     <strong>
                         ${equipo.nombre}
                     </strong>
@@ -1087,11 +1226,8 @@ function renderEquiposDropdown(
                     <span class="text-muted">
                         (${equipo.partNumber || "Sin P/N"})
                     </span>
-
                 </div>
-
             `;
-
 
             item.addEventListener(
                 "click",
@@ -1104,21 +1240,293 @@ function renderEquiposDropdown(
                 }
             );
 
-
             equipoDropdown.appendChild(
                 item
             );
-
         }
     );
-
 
     equipoDropdown.classList.add(
         "show"
     );
-
 }
 
+// ===============================
+// ACTIVAR EQUIPO MANUAL
+// ===============================
+
+function activarEquipoManual() {
+
+    equipoSeleccionado = null;
+    equipoManual = true;
+    requiereSerialManual = false;
+
+    equipoInput.value = "";
+    equipoInput.placeholder =
+        "Ingrese nombre del equipo";
+
+    const partNumberInput =
+        document.getElementById(
+            "equipoPartNumber"
+        );
+
+    const serialNumberInput =
+        document.getElementById(
+            "equipoSerialNumber"
+        );
+
+    // =========================================
+    // LIMPIAR CAMPOS OFICIALES
+    // =========================================
+
+    partNumberInput.value = "";
+    partNumberInput.readOnly = false;
+
+    serialNumberInput.value = "";
+    serialNumberInput.disabled = true;
+    serialNumberInput.required = false;
+    serialNumberInput.placeholder =
+        "Serial Number";
+
+    // =========================================
+    // CONTENEDOR MANUAL
+    // =========================================
+
+    let contenedorManual =
+        document.getElementById(
+            "equipoManualContainer"
+        );
+
+    if (!contenedorManual) {
+
+        contenedorManual =
+            document.createElement("div");
+
+        contenedorManual.id =
+            "equipoManualContainer";
+
+        contenedorManual.className =
+            "mt-4";
+
+        contenedorManual.innerHTML = `
+
+            <div class="row g-3">
+
+                <!-- REQUIERE SERIAL -->
+
+                <div class="col-md-6">
+
+                    <label
+                        for="equipoManualRequiereSerial"
+                        class="form-label fw-semibold"
+                    >
+                        ¿Requiere Serial Number?
+                    </label>
+
+                    <select
+                        id="equipoManualRequiereSerial"
+                        class="form-select"
+                    >
+
+                        <option value="">
+                            Seleccione una opción
+                        </option>
+
+                        <option value="si">
+                            Sí
+                        </option>
+
+                        <option value="no">
+                            No
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <!-- SERIAL MANUAL -->
+
+                <div
+                    id="equipoManualSerialContainer"
+                    class="col-md-6"
+                >
+
+                    <label
+                        for="equipoSerialNumberManual"
+                        class="form-label fw-semibold"
+                    >
+                        Serial Number
+                    </label>
+
+                    <input
+                        type="text"
+                        id="equipoSerialNumberManual"
+                        class="form-control"
+                        placeholder="Ingrese el Serial Number"
+                        disabled
+                    >
+
+                </div>
+
+            </div>
+
+            <!-- VOLVER AL CATÁLOGO -->
+
+            <div class="mt-3">
+
+                <button
+                    type="button"
+                    id="btnVolverEquipoCatalogo"
+                    class="btn btn-outline-secondary btn-sm"
+                >
+                    ← Volver a seleccionar del catálogo
+                </button>
+
+            </div>
+
+        `;
+
+        // =========================================
+        // INSERTAR DEBAJO DE LA FILA PRINCIPAL
+        // =========================================
+
+        const equiposRow =
+            equipoInput.closest(".row");
+
+        equiposRow.parentElement.insertBefore(
+            contenedorManual,
+            listaEquipos
+        );
+
+        // =========================================
+        // EVENTO SELECT SERIAL
+        // =========================================
+
+        const selectManual =
+            document.getElementById(
+                "equipoManualRequiereSerial"
+            );
+
+        const serialManualInput =
+            document.getElementById(
+                "equipoSerialNumberManual"
+            );
+
+        selectManual.addEventListener(
+            "change",
+            () => {
+
+                requiereSerialManual =
+                    selectManual.value === "si";
+
+                serialManualInput.disabled =
+                    !requiereSerialManual;
+
+                serialManualInput.required =
+                    requiereSerialManual;
+
+                if (!requiereSerialManual) {
+
+                    serialManualInput.value = "";
+
+                }
+
+            }
+        );
+
+        // =========================================
+        // VOLVER AL CATÁLOGO
+        // =========================================
+
+        const btnVolverEquipoCatalogo =
+            document.getElementById(
+                "btnVolverEquipoCatalogo"
+            );
+
+        btnVolverEquipoCatalogo.addEventListener(
+            "click",
+            () => {
+
+                equipoManual = false;
+                equipoSeleccionado = null;
+                requiereSerialManual = false;
+
+                contenedorManual.classList.add(
+                    "d-none"
+                );
+
+                equipoInput.value = "";
+
+                equipoInput.placeholder =
+                    "Buscar equipo o Part Number";
+
+                const partNumberInput =
+                    document.getElementById(
+                        "equipoPartNumber"
+                    );
+
+                const serialNumberInput =
+                    document.getElementById(
+                        "equipoSerialNumber"
+                    );
+
+                partNumberInput.value = "";
+                partNumberInput.readOnly = true;
+
+                serialNumberInput.value = "";
+                serialNumberInput.disabled = true;
+                serialNumberInput.required = false;
+                serialNumberInput.placeholder =
+                    "Serial Number";
+
+                serialManualInput.value = "";
+                serialManualInput.disabled = true;
+                serialManualInput.required = false;
+
+                selectManual.value = "";
+
+                renderEquiposDropdown("");
+
+                equipoInput.focus();
+
+            }
+        );
+    }
+
+    // =========================================
+    // REINICIAR MODO MANUAL
+    // =========================================
+
+    const selectManual =
+        document.getElementById(
+            "equipoManualRequiereSerial"
+        );
+
+    const serialManualInput =
+        document.getElementById(
+            "equipoSerialNumberManual"
+        );
+
+    selectManual.value = "";
+
+    serialManualInput.value = "";
+    serialManualInput.disabled = true;
+    serialManualInput.required = false;
+
+    // =========================================
+    // MOSTRAR
+    // =========================================
+
+    contenedorManual.classList.remove(
+        "d-none"
+    );
+
+    equipoDropdown.classList.remove(
+        "show"
+    );
+
+    equipoInput.focus();
+}
 
 // ===============================
 // SELECCIONAR EQUIPO
@@ -1127,6 +1535,9 @@ function renderEquiposDropdown(
 function seleccionarEquipo(
     equipo
 ) {
+
+    equipoManual = false;
+    requiereSerialManual = false;
 
     equipoSeleccionado =
         equipo;
@@ -1203,6 +1614,16 @@ function seleccionarEquipo(
         "show"
     );
 
+    const contenedorManual = document.getElementById("equipoManualContainer");
+
+    if (contenedorManual) {
+        contenedorManual.classList.add(
+            "d-none"
+        );
+    }
+
+    equipoInput.placeholder = "Buscar equipo";
+
 }
 
 
@@ -1213,6 +1634,10 @@ function seleccionarEquipo(
 equipoInput?.addEventListener(
     "focus",
     () => {
+
+        if (equipoManual) {
+            return;
+        }
 
         renderEquiposDropdown(
             equipoInput.value
@@ -1226,11 +1651,14 @@ equipoInput?.addEventListener(
     "input",
     () => {
 
-        // Al modificar el texto,
-        // se considera que todavía
-        // no hay un equipo confirmado.
-
         equipoSeleccionado = null;
+
+        // Si está ingresando manualmente,
+        // conservar el modo manual.
+
+        if (equipoManual) {
+            return;
+        }
 
         document.getElementById(
             "equipoPartNumber"
@@ -1252,7 +1680,6 @@ equipoInput?.addEventListener(
         renderEquiposDropdown(
             equipoInput.value
         );
-
     }
 );
 
@@ -1269,78 +1696,166 @@ document
         "click",
         () => {
 
-
-            // ===============================
-            // VALIDAR EQUIPO
-            // ===============================
-
-            if (!equipoSeleccionado) {
-
-                return mostrarError(
-                    "Seleccione un equipo"
+            const partNumberInput =
+                document.getElementById(
+                    "equipoPartNumber"
                 );
-
-            }
-
-
-            const tieneSerial =
-                equipoSeleccionado.tieneSerial === true ||
-                equipoSeleccionado.tieneSerial === "true";
-
 
             const serialNumberInput =
                 document.getElementById(
                     "equipoSerialNumber"
                 );
 
-
-            const serialNumber =
-                serialNumberInput.value
-                    .trim();
-
-
             // ===============================
-            // VALIDAR SERIAL
+            // EQUIPO MANUAL
             // ===============================
 
-            if (
-                tieneSerial &&
-                !serialNumber
-            ) {
+            if (equipoManual) {
 
-                return mostrarError(
-                    "Debe ingresar el Serial Number del equipo"
-                );
+                const nombre =
+                    equipoInput.value.trim();
 
+                const partNumber =
+                    partNumberInput?.value.trim() || "";
+
+                const selectorSerial =
+                    document.getElementById(
+                        "equipoManualRequiereSerial"
+                    );
+
+                const serialNumberInput =
+                    document.getElementById(
+                        "equipoSerialNumberManual"
+                    );
+
+                const serialNumber =
+                    serialNumberInput?.value.trim() || "";
+
+                if (!nombre) {
+
+                    return mostrarError(
+                        "Ingrese el nombre del equipo"
+                    );
+
+                }
+
+                if (!partNumber) {
+
+                    return mostrarError(
+                        "Ingrese el Part Number del equipo"
+                    );
+
+                }
+
+                if (
+                    !selectorSerial ||
+                    !selectorSerial.value
+                ) {
+
+                    return mostrarError(
+                        "Indique si el equipo requiere Serial Number"
+                    );
+
+                }
+
+                const requiereSerial =
+                    selectorSerial.value === "si";
+
+                if (
+                    requiereSerial &&
+                    !serialNumber
+                ) {
+
+                    return mostrarError(
+                        "Debe ingresar el Serial Number del equipo"
+                    );
+
+                }
+
+                // ===============================
+                // AGREGAR EQUIPO MANUAL
+                // ===============================
+
+                equiposAgregados.push({
+
+                    nombre,
+
+                    partNumber,
+
+                    serialNumber:
+                        requiereSerial
+                            ? serialNumber
+                            : "",
+
+                    equipoManual: true,
+
+                    requiereSerialNumber:
+                        requiereSerial
+                });
+
+            } else {
+
+                // ===============================
+                // EQUIPO DEL CATÁLOGO
+                // ===============================
+
+                if (!equipoSeleccionado) {
+
+                    return mostrarError(
+                        "Seleccione un equipo"
+                    );
+
+                }
+
+                const tieneSerial =
+                    equipoSeleccionado.tieneSerial === true ||
+                    equipoSeleccionado.tieneSerial === "true";
+
+                const serialNumber =
+                    serialNumberInput.value.trim();
+
+                // ===============================
+                // VALIDAR SERIAL
+                // ===============================
+
+                if (
+                    tieneSerial &&
+                    !serialNumber
+                ) {
+
+                    return mostrarError(
+                        "Debe ingresar el Serial Number del equipo"
+                    );
+
+                }
+
+                // ===============================
+                // AGREGAR
+                // ===============================
+
+                equiposAgregados.push({
+
+                    nombre:
+                        equipoSeleccionado.nombre,
+
+                    partNumber:
+                        equipoSeleccionado.partNumber || "",
+
+                    serialNumber:
+                        tieneSerial
+                            ? serialNumber
+                            : "",
+
+                    equipoManual: false
+
+                });
             }
-
-
-            // ===============================
-            // AGREGAR
-            // ===============================
-
-            equiposAgregados.push({
-
-                nombre:
-                    equipoSeleccionado.nombre,
-
-                partNumber:
-                    equipoSeleccionado.partNumber || "",
-
-                serialNumber:
-                    tieneSerial
-                        ? serialNumber
-                        : null
-
-            });
-
 
             // ===============================
             // RENDER
             // ===============================
 
             renderEquipos();
-
 
             // ===============================
             // LIMPIAR
@@ -1349,26 +1864,73 @@ document
             equipoSeleccionado =
                 null;
 
+            equipoManual =
+                false;
+
+            requiereSerialManual =
+                false;
+
             equipoInput.value =
                 "";
 
-            document.getElementById(
-                "equipoPartNumber"
-            ).value = "";
+            equipoInput.placeholder =
+                "Buscar equipo";
 
+            if (partNumberInput) {
+                partNumberInput.value =
+                    "";
+            }
 
-            serialNumberInput.value =
-                "";
+            if (serialNumberInput) {
 
-            serialNumberInput.disabled =
-                true;
+                serialNumberInput.value =
+                    "";
 
-            serialNumberInput.required =
-                false;
+                serialNumberInput.disabled =
+                    true;
 
-            serialNumberInput.placeholder =
-                "Serial Number";
+                serialNumberInput.required =
+                    false;
 
+                serialNumberInput.placeholder =
+                    "Serial Number";
+            }
+
+            const serialManualInput =
+                document.getElementById(
+                    "equipoSerialNumberManual"
+                );
+
+            if (serialManualInput) {
+
+                serialManualInput.value = "";
+
+                serialManualInput.disabled = true;
+
+                serialManualInput.required = false;
+
+            }
+
+            const contenedorManual =
+                document.getElementById(
+                    "equipoManualContainer"
+                );
+
+            if (contenedorManual) {
+
+                contenedorManual.classList.add(
+                    "d-none"
+                );
+
+                const selector =
+                    document.getElementById(
+                        "equipoManualRequiereSerial"
+                    );
+
+                if (selector) {
+                    selector.value = "";
+                }
+            }
 
             // ===============================
             // GUARDAR BORRADOR
@@ -1386,9 +1948,7 @@ document
                     estadoFormulario,
                     user
                 );
-
             }
-
         }
     );
 
@@ -1400,8 +1960,11 @@ document
 function renderEquipos() {
 
     listaEquipos.innerHTML =
+
         equiposAgregados
+
             .map(
+
                 (e, i) => `
 
                     <div
@@ -1415,31 +1978,160 @@ function renderEquipos() {
                             </strong>
 
                             |
+
                             PN:
                             ${e.partNumber || "-"}
 
                             |
+
                             SN:
                             ${e.serialNumber || "-"}
 
+                            ${
+                                e.equipoManual === true
+                                    ? `
+                                        <span
+                                            class="ms-2 text-secondary"
+                                            title="Equipo ingresado manualmente"
+                                        >
+                                            ⓘ
+                                        </span>
+                                    `
+                                    : ""
+                            }
+
                         </div>
 
-                        <button
-                            type="button"
-                            onclick="eliminarEquipo(${i})"
-                            class="btn btn-danger btn-sm"
-                        >
-                            X
-                        </button>
+                        <div class="d-flex gap-2">
+
+                            ${
+                                e.equipoManual === true
+                                    ? `
+                                        <button
+                                            type="button"
+                                            onclick="editarEquipo(${i})"
+                                            class="btn btn-warning btn-sm"
+                                            title="Editar equipo"
+                                        >
+                                            ✏️
+                                        </button>
+                                    `
+                                    : ""
+                            }
+
+                            <button
+                                type="button"
+                                onclick="eliminarEquipo(${i})"
+                                class="btn btn-danger btn-sm"
+                                title="Eliminar equipo"
+                            >
+                                X
+                            </button>
+
+                        </div>
 
                     </div>
 
                 `
-            )
-            .join("");
 
+            )
+
+            .join("");
 }
 
+// ===============================
+// EDITAR EQUIPOS AGREGADOS MANUALMENTE
+// ===============================
+
+window.editarEquipo = (i) => {
+
+    const equipo = equiposAgregados[i];
+
+    if (!equipo || equipo.equipoManual !== true) {
+        return;
+    }
+
+    equipoManual = true;
+    equipoSeleccionado = null;
+
+    // =========================================
+    // ACTIVAR MODO MANUAL
+    // =========================================
+
+    activarEquipoManual();
+
+    // =========================================
+    // CARGAR NOMBRE
+    // =========================================
+
+    equipoInput.value =
+        equipo.nombre || "";
+
+    equipoInput.placeholder =
+        "Ingrese nombre del equipo";
+
+    // =========================================
+    // CARGAR PART NUMBER
+    // =========================================
+
+    const partNumberInput =
+        document.getElementById(
+            "equipoPartNumber"
+        );
+
+    partNumberInput.value =
+        equipo.partNumber || "";
+
+    partNumberInput.readOnly = false;
+
+    // =========================================
+    // CARGAR REQUIERE SERIAL
+    // =========================================
+
+    const selectManual =
+        document.getElementById(
+            "equipoManualRequiereSerial"
+        );
+
+    const serialManualInput =
+        document.getElementById(
+            "equipoSerialNumberManual"
+        );
+
+    const requiereSerial =
+        equipo.requiereSerialNumber === true;
+
+    selectManual.value =
+        requiereSerial
+            ? "si"
+            : "no";
+
+    requiereSerialManual =
+        requiereSerial;
+
+    // =========================================
+    // CARGAR SERIAL NUMBER
+    // =========================================
+
+    serialManualInput.disabled =
+        !requiereSerial;
+
+    serialManualInput.required =
+        requiereSerial;
+
+    serialManualInput.value =
+        equipo.serialNumber || "";
+
+    // =========================================
+    // QUITAR DE LA LISTA
+    // =========================================
+
+    equiposAgregados.splice(i, 1);
+
+    renderEquipos();
+
+    equipoInput.focus();
+};
 
 // ===============================
 // ELIMINAR EQUIPO
@@ -1840,12 +2532,14 @@ form?.addEventListener("submit", async (e) => {
             s => s.codigo === siteSelect.value
         );
 
+        const siteManualNombre = document.getElementById("siteManualNombre")?.value.trim() || "";
+
         /* ========================================= */
         /* DATA FINAL */
         /* ========================================= */
 
         const data = {
-            usuario: usuarioAutenticado?.usuario || "anonimo",
+            usuario: `${usuarioAutenticado?.nombres || ""} ${usuarioAutenticado?.apellidos || ""}`.trim() || usuarioAutenticado?.usuario || "anonimo",
 
             fecha: document.getElementById("fechaActividad")?.value || null,
 
@@ -1859,12 +2553,21 @@ form?.addEventListener("submit", async (e) => {
 
             actividades,
 
-            site: siteSeleccionado
+            site: siteManual
                 ? {
-                    codigo: siteSeleccionado.codigo,
-                    nombre: siteSeleccionado.nombre,
-                    clienteNombre: siteSeleccionado.clienteNombre
-                } : null,
+                    codigo: "",
+                    nombre: siteManualNombre,
+                    clienteNombre: cliente
+                }
+                : siteSeleccionado
+                    ? {
+                        codigo: siteSeleccionado.codigo,
+                        nombre: siteSeleccionado.nombre,
+                        clienteNombre: siteSeleccionado.clienteNombre
+                    }
+                    : null,
+
+            siteManual: siteManual,
 
             descripcion: document.getElementById("descripcion")?.value || null,
 
@@ -2183,7 +2886,7 @@ async function init() {
         proyectoContainer.classList.add("d-none");
 
         initClienteLogic();
-
+        inicializarSiteManual();
         restaurarBorrador();
 
         window.addEventListener(

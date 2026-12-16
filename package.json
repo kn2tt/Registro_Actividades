@@ -4,5 +4,8 @@
     "type": "module",
     "dependencies": {
         "firebase-admin": "^14.4.0"
+    },
+    "overrides": {
+        "jose": "4.15.9"
     }
 }

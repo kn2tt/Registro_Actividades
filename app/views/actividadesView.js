@@ -327,6 +327,13 @@ const renderActividades = (
                         const evidencias =
                             a.evidencias || [];
 
+                        const equipoManual =
+                            Array.isArray(a.equipos)
+                            &&
+                            a.equipos.some(
+                                equipo =>
+                                    equipo.equipoManual === true
+                            );
 
                         const cliente =
 
@@ -410,11 +417,40 @@ const renderActividades = (
 
                             <!-- SITE -->
 
-                            <td>
+                            <td
+                                class="${
+                                    a.siteManual === true
+                                        ? "table-warning"
+                                        : ""
+                                }"
+                            >
 
                                 ${escaparHTML(
                                     a.site?.nombre || "-"
                                 )}
+
+                                ${
+                                    a.siteManual === true
+
+                                    ? `
+
+                                        <span
+                                            class="ms-1 text-secondary"
+                                            data-bs-toggle="tooltip"
+                                            data-bs-placement="top"
+                                            title="Site ingresado manualmente. Requiere normalización."
+                                            style="
+                                                cursor: help;
+                                                font-size: 0.9rem;
+                                            "
+                                        >
+                                            ⓘ
+                                        </span>
+
+                                    `
+
+                                    : ""
+                                }
 
                             </td>
 
@@ -424,13 +460,39 @@ const renderActividades = (
                             <!-- ================================= -->
 
                             <td
-                                class="celda-registros"
+                                class="
+                                    celda-registros
+                                    ${equipoManual ? "table-warning" : ""}
+                                "
                             >
 
                                 ${formatearListaCompacta(
                                     a.equipos,
                                     "equipo"
                                 )}
+
+                                ${
+                                    equipoManual
+                                        ? `
+                                            <div class="mt-1">
+
+                                                <span
+                                                    class="text-secondary"
+                                                    data-bs-toggle="tooltip"
+                                                    data-bs-placement="top"
+                                                    title="Uno o más equipos fueron ingresados manualmente. Requieren normalización."
+                                                    style="
+                                                        cursor: help;
+                                                        font-size: 0.9rem;
+                                                    "
+                                                >
+                                                    ⓘ
+                                                </span>
+
+                                            </div>
+                                        `
+                                        : ""
+                                }
 
                             </td>
 
@@ -539,6 +601,15 @@ const renderActividades = (
         </table>
 
     </div>
+
+    <!-- ===================================== -->
+    <!-- PAGINACIÓN -->
+    <!-- ===================================== -->
+
+    <div
+        id="paginacionActividades"
+        class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 mb-3"
+    ></div>
 
     `;
 

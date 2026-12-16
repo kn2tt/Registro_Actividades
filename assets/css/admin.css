@@ -1050,6 +1050,31 @@ td {
         0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
+/* ============================================================
+   MODAL EXCEL - FONDO BLANCO
+============================================================ */
+
+#excelModal .modal-content.zip-modal {
+    background-color: #ffffff;
+    color: #212529;
+    opacity: 1;
+}
+
+/* Campos del modal Excel */
+
+#excelModal #excelNameInput,
+#excelModal #excelExportType {
+    background-color: #ffffff;
+    color: #212529;
+    border: 1px solid #d1d5db;
+}
+
+/* Título y etiqueta */
+
+#excelModal h5,
+#excelModal label {
+    color: #212529;
+}
 
 /* ============================================================
    MODAL DETALLE

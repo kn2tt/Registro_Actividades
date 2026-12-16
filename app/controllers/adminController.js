@@ -4,6 +4,7 @@ import {
     collection,
     getDocs,
     deleteDoc,
+    updateDoc,
     doc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -61,6 +62,10 @@ import {
 } from "./equipoController.js";
 
 import {
+    cargarMateriales
+} from "./materialController.js";
+
+import {
 
     mostrarCarga,
     ocultarCarga,
@@ -77,6 +82,20 @@ import {
 let actividades = [];
 
 let usuarios = [];
+
+let sites = [];
+
+let equiposCatalogo = [];
+
+// =============================
+// PAGINACIÓN DE ACTIVIDADES
+// =============================
+
+const ACTIVIDADES_POR_PAGINA = 20;
+
+let paginaActual = 1;
+
+let actividadesFiltradas = [];
 
 /* ============================= */
 /* DOM */
@@ -136,6 +155,75 @@ async function cargarDatos() {
 
         mostrarError(
             "Error cargando actividades"
+        );
+    }
+}
+
+/* ============================= */
+/* CARGAR SITES */
+/* ============================= */
+
+async function cargarSites() {
+
+    try {
+
+        const snap =
+            await getDocs(
+                collection(db, "sites")
+            );
+
+        sites =
+            snap.docs.map(d => ({
+                id: d.id,
+                ...d.data()
+            }));
+
+        console.log(
+            "✔ sites cargados",
+            sites.length
+        );
+
+    } catch (e) {
+
+        console.error(
+            "Error cargando sites:",
+            e
+        );
+
+        mostrarError(
+            "Error cargando sites"
+        );
+    }
+}
+
+/* ============================= */
+/* CARGAR EQUIPOS */
+/* ============================= */
+
+async function cargarEquiposCatalogo() {
+
+    try {
+
+        const snap =
+            await getDocs(
+                collection(db, "equipos")
+            );
+
+        equiposCatalogo =
+            snap.docs.map(d => ({
+                id: d.id,
+                ...d.data()
+            }));
+
+    } catch (e) {
+
+        console.error(
+            "Error cargando equipos:",
+            e
+        );
+
+        mostrarError(
+            "Error cargando catálogo de equipos"
         );
     }
 }
@@ -210,6 +298,148 @@ function activarEventosDetalle(){
 
     });
 
+}
+
+/* ============================= */
+/* ACTUALIZAR TABLA PAGINADA */
+/* ============================= */
+
+function actualizarTablaPaginada() {
+
+    const tbody = document.querySelector(
+        "#viewContainer tbody"
+    );
+
+    const contenedorPaginacion = document.getElementById(
+        "paginacionActividades"
+    );
+
+    if (!tbody || !contenedorPaginacion) return;
+
+    const totalRegistros = actividadesFiltradas.length;
+
+    const totalPaginas = Math.ceil(
+        totalRegistros / ACTIVIDADES_POR_PAGINA
+    );
+
+    // Si no hay registros, se mantiene la página lógica en 1.
+    if (totalPaginas === 0) {
+        paginaActual = 1;
+    } else if (paginaActual > totalPaginas) {
+        paginaActual = totalPaginas;
+    }
+
+    const inicio = (paginaActual - 1) * ACTIVIDADES_POR_PAGINA;
+
+    const fin = inicio + ACTIVIDADES_POR_PAGINA;
+
+    const actividadesPagina = actividadesFiltradas.slice(
+        inicio,
+        fin
+    );
+
+    // Generar las filas de la página actual.
+    const html = renderActividades(actividadesPagina);
+
+    const parser = new DOMParser();
+
+    const documento = parser.parseFromString(
+        html,
+        "text/html"
+    );
+
+    const nuevoTbody = documento.querySelector("tbody");
+
+    if (nuevoTbody) {
+        tbody.innerHTML = nuevoTbody.innerHTML;
+    }
+
+    // Información del total de registros.
+    const primerRegistro = totalRegistros === 0
+        ? 0
+        : inicio + 1;
+
+    const ultimoRegistro = Math.min(
+        fin,
+        totalRegistros
+    );
+
+    contenedorPaginacion.innerHTML = `
+        <div class="text-muted small">
+            Mostrando ${primerRegistro}–${ultimoRegistro}
+            de ${totalRegistros} actividades
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+
+            <button
+                type="button"
+                id="btnPaginaAnterior"
+                class="btn btn-outline-secondary btn-sm"
+                ${paginaActual <= 1 ? "disabled" : ""}
+            >
+                Anterior
+            </button>
+
+            <span class="small text-nowrap">
+                Página ${paginaActual} de ${Math.max(totalPaginas, 1)}
+            </span>
+
+            <button
+                type="button"
+                id="btnPaginaSiguiente"
+                class="btn btn-outline-secondary btn-sm"
+                ${
+                    totalPaginas === 0 || paginaActual >= totalPaginas
+                        ? "disabled"
+                        : ""
+                }
+            >
+                Siguiente
+            </button>
+
+        </div>
+    `;
+
+    // Eventos de paginación.
+    const btnAnterior = document.getElementById(
+        "btnPaginaAnterior"
+    );
+
+    const btnSiguiente = document.getElementById(
+        "btnPaginaSiguiente"
+    );
+
+    if (btnAnterior) {
+        btnAnterior.addEventListener("click", () => {
+
+            if (paginaActual > 1) {
+                paginaActual--;
+
+                actualizarTablaPaginada();
+            }
+
+        });
+    }
+
+    if (btnSiguiente) {
+        btnSiguiente.addEventListener("click", () => {
+
+            if (paginaActual < totalPaginas) {
+                paginaActual++;
+
+                actualizarTablaPaginada();
+            }
+
+        });
+    }
+
+    // Reactivar los eventos de las filas visibles.
+    activarEventosEvidencias();
+
+    activarEventosDetalle();
+
+    activarEventosRegistros();
 }
 
 /* ============================= */
@@ -512,50 +742,15 @@ function filtrarActividades() {
 
 
     /* ============================= */
-    /* GENERAR NUEVO TBODY */
+    /* ACTUALIZAR RESULTADOS */
     /* ============================= */
 
-    const nuevaVista =
-        renderActividades(
-            filtradas
-        );
+    actividadesFiltradas = filtradas;
 
+    // Cada nueva búsqueda comienza en la primera página.
+    paginaActual = 1;
 
-    const parser =
-        new DOMParser();
-
-
-    const html =
-        parser.parseFromString(
-            nuevaVista,
-            "text/html"
-        );
-
-
-    const nuevoTbody =
-        html.querySelector(
-            "tbody"
-        );
-
-
-    if (nuevoTbody) {
-
-        tbody.innerHTML =
-            nuevoTbody.innerHTML;
-
-    }
-
-
-    /* ============================= */
-    /* REACTIVAR BOTONES */
-    /* ============================= */
-
-    activarEventosEvidencias();
-
-    activarEventosDetalle();
-
-    activarEventosRegistros();
-
+    actualizarTablaPaginada();
 }
 
 /* ============================= */
@@ -606,6 +801,11 @@ function activarEventosTabla() {
                     excelInput.value =
                         "actividades";
 
+                    if (excelExportType) {
+                        excelExportType.value =
+                        "todas";
+                    }
+
                     excelModal.style.display =
                         "flex";
 
@@ -636,8 +836,27 @@ function render(view) {
     }
 
     if (view === "actividades") {
-        viewContainer.innerHTML = renderActividades(actividades);
-        activarEventosTabla();
+
+        cargarSites().then(() => {
+
+            actividadesFiltradas = [...actividades];
+
+            paginaActual = 1;
+
+            const inicio = 0;
+
+            const fin = ACTIVIDADES_POR_PAGINA;
+
+            viewContainer.innerHTML = renderActividades(
+                actividadesFiltradas.slice(inicio, fin)
+            );
+
+            activarEventosTabla();
+
+            actualizarTablaPaginada();
+
+        });
+
     }
 
     if (view === "usuarios") {
@@ -658,6 +877,10 @@ function render(view) {
 
     if (view === "equipos") {
         cargarEquipos();
+    }
+
+    if (view === "materiales") {
+        cargarMateriales();
     }
 
 }
@@ -716,7 +939,18 @@ async function eliminarActividad(id) {
         actividades =
             actividades.filter(a => a.id !== id);
 
-        render("actividades");
+        actividadesFiltradas =
+            actividadesFiltradas.filter(a => a.id !== id);
+
+        const totalPaginas = Math.ceil(
+            actividadesFiltradas.length / ACTIVIDADES_POR_PAGINA
+        );
+
+        if (totalPaginas > 0 && paginaActual > totalPaginas) {
+            paginaActual = totalPaginas;
+        }
+
+        actualizarTablaPaginada();
 
         ocultarCarga();
         mostrarExito("Actividad eliminada correctamente");
@@ -775,6 +1009,11 @@ const excelInput =
         "excelNameInput"
     );
 
+const excelExportType =
+    document.getElementById(
+        "excelExportType"
+    );
+
 const confirmarExcelBtn =
     document.getElementById(
         "confirmarExcelBtn"
@@ -800,11 +1039,32 @@ if (confirmarExcelBtn) {
                 ||
                 "actividades";
 
+            const tipoExportacion =
+                excelExportType?.value
+                ||
+                "todas";
+
+            const actividadesExportar =
+                tipoExportacion === "filtradas"
+                    ? actividadesFiltradas
+                    : actividades;
+
+            if (
+                actividadesExportar.length === 0
+            ) {
+
+                mostrarError(
+                    "No hay actividades para exportar"
+                );
+
+                return;
+            }
+
             excelModal.style.display =
                 "none";
 
             await exportarActividadesExcel(
-                actividades,
+                actividadesExportar,
                 nombre
             );
 
@@ -948,6 +1208,921 @@ function verEvidencias(urls = []) {
 }
 
 /* ============================= */
+/* ACTIVAR BOTÓN EDITAR SITE */
+/* ============================= */
+
+function activarBotonEditarSite(actividad) {
+
+    const editarSiteBtn =
+        document.getElementById(
+            "editarSiteBtn"
+        );
+
+    if (!editarSiteBtn) return;
+
+    editarSiteBtn.addEventListener(
+        "click",
+        () => {
+
+            const detalleSiteValor =
+                document.getElementById(
+                    "detalleSiteValor"
+                );
+
+            if (!detalleSiteValor) return;
+
+
+            /* ============================= */
+            /* CLIENTE */
+            /* ============================= */
+
+            const cliente =
+                actividad.cliente?.seleccionado
+                ||
+                actividad.cliente?.otro
+                ||
+                "-";
+
+
+            /* ============================= */
+            /* SITES DEL CLIENTE */
+            /* ============================= */
+
+            const sitesCliente =
+                sites.filter(
+                    site =>
+                        site.clienteNombre === cliente
+                );
+
+
+            /* ============================= */
+            /* MOSTRAR SELECT */
+            /* ============================= */
+
+            detalleSiteValor.innerHTML = `
+
+                <div class="w-100">
+
+                    <select
+                        id="editarSiteSelect"
+                        class="form-select form-select-sm"
+                    >
+
+                        <option value="">
+                            Seleccione un Site oficial
+                        </option>
+
+                        ${
+                            sitesCliente.map(site => `
+
+                                <option
+                                    value="${site.codigo}"
+                                >
+                                    ${site.codigo} - ${site.nombre}
+                                </option>
+
+                            `).join("")
+                        }
+
+                    </select>
+
+
+                    <div class="mt-2 d-flex gap-2">
+
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-outline-secondary"
+                            id="cancelarEditarSiteBtn"
+                        >
+                            Cancelar
+                        </button>
+
+
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-primary"
+                            id="guardarSiteBtn"
+                        >
+                            Guardar
+                        </button>
+
+                    </div>
+
+                </div>
+
+            `;
+
+
+            /* ============================= */
+            /* ELEMENTOS */
+            /* ============================= */
+
+            const selectSite =
+                document.getElementById(
+                    "editarSiteSelect"
+                );
+
+            const cancelarBtn =
+                document.getElementById(
+                    "cancelarEditarSiteBtn"
+                );
+
+            const guardarBtn =
+                document.getElementById(
+                    "guardarSiteBtn"
+                );
+
+
+            /* ============================= */
+            /* CANCELAR */
+            /* ============================= */
+
+            if (cancelarBtn) {
+
+                cancelarBtn.addEventListener(
+                    "click",
+                    () => {
+
+                        detalleSiteValor.innerHTML = `
+
+                            <span>
+                                ${
+                                    actividad.site?.nombre
+                                    ||
+                                    "-"
+                                }
+                            </span>
+
+
+                            <span
+                                class="ms-2 text-warning"
+                                title="Site ingresado manualmente"
+                            >
+                                ⚠
+                            </span>
+
+
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary ms-2"
+                                id="editarSiteBtn"
+                            >
+                                Editar
+                            </button>
+
+                        `;
+
+
+                        activarBotonEditarSite(
+                            actividad
+                        );
+
+                    }
+                );
+
+            }
+
+
+            /* ============================= */
+            /* GUARDAR */
+            /* ============================= */
+
+            if (guardarBtn) {
+
+                guardarBtn.addEventListener(
+                    "click",
+                    async () => {
+
+                        const codigoSeleccionado =
+                            selectSite?.value;
+
+
+                        if (!codigoSeleccionado) {
+
+                            mostrarError(
+                                "Seleccione un Site oficial"
+                            );
+
+                            return;
+                        }
+
+
+                        const siteSeleccionado =
+                            sites.find(
+                                site =>
+                                    site.codigo ===
+                                    codigoSeleccionado
+                            );
+
+
+                        if (!siteSeleccionado) {
+
+                            mostrarError(
+                                "No se encontró el Site seleccionado"
+                            );
+
+                            return;
+                        }
+
+
+                        try {
+
+                            guardarBtn.disabled =
+                                true;
+
+                            guardarBtn.textContent =
+                                "Guardando...";
+
+
+                            /* ============================= */
+                            /* FIRESTORE */
+                            /* ============================= */
+
+                            await updateDoc(
+                                doc(
+                                    db,
+                                    "actividades",
+                                    actividad.id
+                                ),
+                                {
+
+                                    site: {
+
+                                        codigo:
+                                            siteSeleccionado.codigo,
+
+                                        nombre:
+                                            siteSeleccionado.nombre,
+
+                                        clienteNombre:
+                                            siteSeleccionado.clienteNombre
+
+                                    },
+
+                                    siteManual:
+                                        false
+
+                                }
+                            );
+
+
+                            /* ============================= */
+                            /* ACTUALIZAR MEMORIA */
+                            /* ============================= */
+
+                            actividad.site = {
+
+                                codigo:
+                                    siteSeleccionado.codigo,
+
+                                nombre:
+                                    siteSeleccionado.nombre,
+
+                                clienteNombre:
+                                    siteSeleccionado.clienteNombre
+
+                            };
+
+
+                            actividad.siteManual =
+                                false;
+
+
+                            const indice =
+                                actividades.findIndex(
+                                    a =>
+                                        a.id ===
+                                        actividad.id
+                                );
+
+
+                            if (indice !== -1) {
+
+                                actividades[indice] =
+                                    actividad;
+
+                            }
+
+
+                            /* ============================= */
+                            /* CERRAR MODAL */
+                            /* ============================= */
+
+                            const modal =
+                                document.getElementById(
+                                    "detalleActividadModal"
+                                );
+
+
+                            if (modal) {
+
+                                modal.style.display =
+                                    "none";
+
+                            }
+
+
+                            /* ============================= */
+                            /* ACTUALIZAR TABLA */
+                            /* ============================= */
+
+                            render(
+                                "actividades"
+                            );
+
+
+                            mostrarExito(
+                                "Site normalizado correctamente"
+                            );
+
+                        } catch (error) {
+
+                            console.error(
+                                "Error normalizando Site:",
+                                error
+                            );
+
+
+                            guardarBtn.disabled =
+                                false;
+
+                            guardarBtn.textContent =
+                                "Guardar";
+
+
+                            mostrarError(
+                                "No se pudo normalizar el Site"
+                            );
+
+                        }
+
+                    }
+                );
+
+            }
+
+        }
+    );
+
+}
+
+/* ============================= */
+/* EDITAR EQUIPO MANUAL */
+/* ============================= */
+
+async function editarEquipoManualDetalle(index) {
+
+    const actividad =
+        actividades.find(
+            a =>
+                a.id ===
+                document
+                    .querySelector(
+                        "#detalleActividadBody"
+                    )
+                    ?.dataset.actividadId
+        );
+
+    if (!actividad) {
+        return;
+    }
+
+    const equiposActividad =
+        Array.isArray(
+            actividad.equipos
+        )
+            ? actividad.equipos
+            : [];
+
+    const equipo =
+        equiposActividad[index];
+
+    if (
+        !equipo ||
+        equipo.equipoManual !== true
+    ) {
+        return;
+    }
+
+    const modalDetalle =
+        document.getElementById(
+            "detalleActividadModal"
+        );
+
+    if (modalDetalle) {
+        modalDetalle.style.display =
+            "none";
+    }
+
+    let equipoSeleccionado = null;
+
+    const resultado =
+        await Swal.fire({
+
+            title:
+                "Editar equipo manual",
+
+            html: `
+
+                <div class="text-start">
+
+                    <!-- EQUIPO -->
+
+                    <div class="mb-3 position-relative">
+
+                        <label
+                            for="editarEquipoBusqueda"
+                            class="form-label fw-semibold"
+                        >
+                            Equipo
+                        </label>
+
+                        <input
+                            type="text"
+                            id="editarEquipoBusqueda"
+                            class="form-control"
+                            placeholder="Buscar equipo"
+                            autocomplete="off"
+                            value=""
+                        >
+
+                        <div
+                            id="editarEquipoDropdown"
+                            class="list-group position-absolute w-100 shadow-sm d-none"
+                            style="
+                                z-index: 1056;
+                                max-height: 180px;
+                                overflow-y: auto;
+                                font-size: 0.875rem;
+                            "
+                        ></div>
+
+                    </div>
+
+
+                    <!-- PART NUMBER -->
+
+                    <div class="mb-3">
+
+                        <label
+                            for="editarEquipoPartNumber"
+                            class="form-label fw-semibold"
+                        >
+                            Part Number
+                        </label>
+
+                        <input
+                            type="text"
+                            id="editarEquipoPartNumber"
+                            class="form-control"
+                            readonly
+                            value=""
+                        >
+
+                    </div>
+
+
+                    <!-- SERIAL NUMBER -->
+
+                    <div class="mb-2">
+
+                        <label
+                            for="editarEquipoSerialNumber"
+                            class="form-label fw-semibold"
+                        >
+                            Serial Number
+                        </label>
+
+                        <input
+                            type="text"
+                            id="editarEquipoSerialNumber"
+                            class="form-control"
+                            placeholder="Serial Number"
+                            disabled
+                            value=""
+                        >
+
+                    </div>
+
+                </div>
+
+            `,
+
+            showCancelButton: true,
+
+            confirmButtonText:
+                "Guardar",
+
+            cancelButtonText:
+                "Cancelar",
+
+            didOpen: () => {
+
+                const equipoBusqueda =
+                    document.getElementById(
+                        "editarEquipoBusqueda"
+                    );
+
+                const equipoDropdown =
+                    document.getElementById(
+                        "editarEquipoDropdown"
+                    );
+
+                const partNumberInput =
+                    document.getElementById(
+                        "editarEquipoPartNumber"
+                    );
+
+                const serialNumberInput =
+                    document.getElementById(
+                        "editarEquipoSerialNumber"
+                    );
+
+                const renderEquipos =
+                    (filtro = "") => {
+
+                        equipoDropdown.innerHTML =
+                            "";
+
+                        const texto =
+                            filtro
+                                .trim()
+                                .toLowerCase();
+
+                        const resultados =
+                            equiposCatalogo.filter(
+                                e => {
+
+                                    const nombre =
+                                        (
+                                            e.nombre ||
+                                            ""
+                                        )
+                                            .toLowerCase();
+
+                                    const partNumber =
+                                        (
+                                            e.partNumber ||
+                                            ""
+                                        )
+                                            .toLowerCase();
+
+                                    return (
+                                        nombre.includes(
+                                            texto
+                                        ) ||
+                                        partNumber.includes(
+                                            texto
+                                        )
+                                    );
+
+                                }
+                            );
+
+
+                        if (
+                            resultados.length ===
+                            0
+                        ) {
+
+                            equipoDropdown.innerHTML = `
+                                <div
+                                    class="list-group-item text-muted py-2"
+                                    style="font-size: 0.875rem;"
+                                >
+                                    No se encontraron equipos
+                                </div>
+                            `;
+
+                            equipoDropdown.classList.remove(
+                                "d-none"
+                            );
+
+                            return;
+                        }
+
+
+                        resultados.forEach(
+                            e => {
+
+                                const item =
+                                    document.createElement(
+                                        "button"
+                                    );
+
+                                item.type =
+                                    "button";
+
+                                item.className =
+                                    "list-group-item list-group-item-action py-2";
+
+                                item.innerHTML = `
+
+                                    <div
+                                        style="
+                                            font-size: 0.875rem;
+                                            font-weight: 500;
+                                        "
+                                    >
+                                        ${e.nombre || "-"}
+                                    </div>
+
+                                    <div
+                                        class="text-muted"
+                                        style="
+                                            font-size: 0.75rem;
+                                        "
+                                    >
+                                        PN:
+                                        ${e.partNumber || "-"}
+                                    </div>
+
+                                `;
+
+                                item.addEventListener(
+                                    "click",
+                                    () => {
+
+                                        equipoSeleccionado =
+                                            e;
+
+                                        equipoBusqueda.value =
+                                            e.nombre || "";
+
+                                        partNumberInput.value =
+                                            e.partNumber || "";
+
+                                        const tieneSerial =
+                                            e.tieneSerial === true ||
+                                            e.tieneSerial === "true";
+
+
+                                        serialNumberInput.disabled =
+                                            !tieneSerial;
+
+                                        serialNumberInput.required =
+                                            tieneSerial;
+
+                                        serialNumberInput.placeholder =
+                                            tieneSerial
+                                                ? "Serial Number (obligatorio)"
+                                                : "No aplica";
+
+
+                                        if (
+                                            !tieneSerial
+                                        ) {
+
+                                            serialNumberInput.value =
+                                                "";
+
+                                        }
+
+
+                                        equipoDropdown.classList.add(
+                                            "d-none"
+                                        );
+
+                                    }
+                                );
+
+
+                                equipoDropdown.appendChild(
+                                    item
+                                );
+
+                            }
+                        );
+
+
+                        equipoDropdown.classList.remove(
+                            "d-none"
+                        );
+
+                    };
+
+
+                equipoBusqueda.addEventListener(
+                    "focus",
+                    () => {
+
+                        renderEquipos(
+                            equipoBusqueda.value
+                        );
+
+                    }
+                );
+
+                equipoBusqueda.addEventListener(
+                    "click",
+                    () => {
+
+                        renderEquipos(
+                            equipoBusqueda.value
+                        );
+
+                    }
+                );
+
+
+                equipoBusqueda.addEventListener(
+    "input",
+    () => {
+
+        equipoSeleccionado =
+            null;
+
+        partNumberInput.value =
+            "";
+
+        serialNumberInput.value =
+            "";
+
+        serialNumberInput.disabled =
+            true;
+
+        serialNumberInput.required =
+            false;
+
+        serialNumberInput.placeholder =
+            "Serial Number";
+
+        renderEquipos(
+            equipoBusqueda.value
+        );
+
+    }
+);
+
+            },
+
+            preConfirm: () => {
+
+                const equipoBusqueda =
+                    document.getElementById(
+                        "editarEquipoBusqueda"
+                    );
+
+                const partNumberInput =
+                    document.getElementById(
+                        "editarEquipoPartNumber"
+                    );
+
+                const serialNumberInput =
+                    document.getElementById(
+                        "editarEquipoSerialNumber"
+                    );
+
+
+                if (!equipoSeleccionado) {
+
+                    Swal.showValidationMessage(
+                        "Seleccione un equipo del catálogo"
+                    );
+
+                    return false;
+                }
+
+                const nombre =
+                    equipoSeleccionado.nombre ||
+                    "";
+
+                const partNumber =
+                    equipoSeleccionado.partNumber ||
+                    "";
+
+
+                const tieneSerial =
+                    equipoSeleccionado.tieneSerial === true ||
+                    equipoSeleccionado.tieneSerial === "true";
+
+
+                const serialNumber =
+                    serialNumberInput.value
+                        .trim();
+
+
+                if (
+                    tieneSerial &&
+                    !serialNumber
+                ) {
+
+                    Swal.showValidationMessage(
+                        "Ingrese el Serial Number"
+                    );
+
+                    return false;
+                }
+
+
+                return {
+
+                    nombre,
+
+                    partNumber,
+
+                    serialNumber:
+                        tieneSerial
+                            ? serialNumber
+                            : "",
+
+                    equipoManual:
+                        false
+
+                };
+
+            }
+
+        });
+
+
+    if (
+        !resultado.isConfirmed
+    ) {
+
+        verDetalleActividad(
+            actividad
+        );
+
+        return;
+    }
+
+
+    try {
+
+        const equiposActualizados =
+            [...equiposActividad];
+
+        equiposActualizados[index] =
+            resultado.value;
+
+
+        await updateDoc(
+            doc(
+                db,
+                "actividades",
+                actividad.id
+            ),
+            {
+                equipos:
+                    equiposActualizados
+            }
+        );
+
+
+        actividad.equipos =
+            equiposActualizados;
+
+
+        const indice =
+            actividades.findIndex(
+                a =>
+                    a.id ===
+                    actividad.id
+            );
+
+
+        if (indice !== -1) {
+
+            actividades[indice] =
+                actividad;
+
+        }
+
+
+        await mostrarExito(
+            "Equipo actualizado correctamente"
+        );
+
+
+        verDetalleActividad(
+            actividad
+        );
+
+
+        setTimeout(() => {
+
+            window.location.reload();
+
+        }, 500);
+
+
+    } catch (error) {
+
+        console.error(
+            "Error actualizando equipo:",
+            error
+        );
+
+        mostrarError(
+            "No se pudo actualizar el equipo"
+        );
+
+    }
+
+}
+
+/* ============================= */
 /* VER DETALLE ACTIVIDAD */
 /* ============================= */
 
@@ -964,6 +2139,9 @@ function verDetalleActividad(actividad) {
         );
 
     if (!modal || !body) return;
+
+    body.dataset.actividadId =
+        actividad.id;
 
 
     /* ============================= */
@@ -1050,6 +2228,64 @@ function verDetalleActividad(actividad) {
         actividad.proyecto?.otro
         ||
         "-";
+
+    /* ============================= */
+    /* NORMALIZACIÓN SITE */
+    /* ============================= */
+
+    const sitesCliente =
+        sites.filter(
+            site =>
+                site.clienteNombre === cliente
+        );
+
+    const normalizacionSiteHTML =
+        actividad.siteManual === true
+
+            ?
+
+            `
+            <div class="mt-3">
+
+                <label
+                    for="normalizarSiteSelect"
+                    class="form-label fw-semibold"
+                >
+                    Normalizar Site
+                </label>
+
+                <select
+                    id="normalizarSiteSelect"
+                    class="form-select"
+                >
+
+                    <option value="">
+                        Seleccione un Site oficial
+                    </option>
+
+                    ${
+                        sitesCliente.map(site => `
+                            <option
+                                value="${site.codigo}"
+                            >
+                                ${site.codigo} - ${site.nombre}
+                            </option>
+                        `).join("")
+                    }
+
+                </select>
+
+                <small class="text-muted">
+                    Seleccione el Site oficial correspondiente para reemplazar
+                    el registro manual.
+                </small>
+
+            </div>
+            `
+
+            :
+
+            "";
 
 
     /* ============================= */
@@ -1180,7 +2416,6 @@ function verDetalleActividad(actividad) {
                 Sin actividades registradas
             </span>`;
 
-
     /* ============================= */
     /* RENDER EQUIPOS */
     /* ============================= */
@@ -1191,8 +2426,10 @@ function verDetalleActividad(actividad) {
             ?
 
             `<div class="detalle-lista">
+
                 ${equipos.map(
                     (equipo, index) => `
+
                         <div class="detalle-lista-item">
 
                             <span class="detalle-lista-numero">
@@ -1201,9 +2438,29 @@ function verDetalleActividad(actividad) {
 
                             <div class="detalle-lista-texto">
 
-                                <strong>
-                                    ${equipo.nombre || "Equipo"}
-                                </strong>
+                                <div>
+
+                                    <strong>
+                                        ${equipo.nombre || "Equipo"}
+                                    </strong>
+
+                                    ${
+                                        equipo.equipoManual === true
+                                            ?
+                                            `
+                                                <span
+                                                    class="ms-2 text-warning"
+                                                    title="Equipo ingresado manualmente. Requiere normalización."
+                                                    style="cursor: help;"
+                                                >
+                                                    ⚠
+                                                </span>
+                                            `
+                                            :
+                                            ""
+                                    }
+
+                                </div>
 
                                 ${
                                     equipo.partNumber
@@ -1219,11 +2476,50 @@ function verDetalleActividad(actividad) {
                                         ""
                                 }
 
+                                ${
+                                    equipo.serialNumber
+                                        ?
+
+                                        `<small class="detalle-lista-secundario">
+                                            Serial Number:
+                                            ${equipo.serialNumber}
+                                        </small>`
+
+                                        :
+
+                                        ""
+                                }
+
+                                ${
+                                    equipo.equipoManual === true
+                                        ?
+
+                                        `
+                                            <div class="mt-2">
+
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-secondary"
+                                                    onclick="editarEquipoManualDetalle(${index})"
+                                                >
+                                                    Editar
+                                                </button>
+
+                                            </div>
+                                        `
+
+                                        :
+
+                                        ""
+                                }
+
                             </div>
 
                         </div>
+
                     `
                 ).join("")}
+
             </div>`
 
             :
@@ -1393,18 +2689,49 @@ function verDetalleActividad(actividad) {
                             </div>
 
 
-                            <div class="detalle-campo">
+                            <div
+                                class="detalle-campo"
+                                id="detalleSiteCampo"
+                            >
 
                                 <span class="detalle-label">
                                     Site
                                 </span>
 
-                                <span class="detalle-valor">
+                                <span
+                                    class="detalle-valor"
+                                    id="detalleSiteValor"
+                                >
+
+                                    <span>
+                                        ${
+                                            actividad.site?.nombre
+                                            ||
+                                            "-"
+                                        }
+                                    </span>
+
                                     ${
-                                        actividad.site?.nombre
-                                        ||
-                                        "-"
+                                        actividad.siteManual === true
+                                            ? `
+                                                <span
+                                                    class="ms-2 text-warning"
+                                                    title="Site ingresado manualmente"
+                                                >
+                                                    ⚠
+                                                </span>
+
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-secondary ms-2"
+                                                    id="editarSiteBtn"
+                                                >
+                                                    Editar
+                                                </button>
+                                            `
+                                            : ""
                                     }
+
                                 </span>
 
                             </div>
@@ -1605,6 +2932,23 @@ function verDetalleActividad(actividad) {
     `;
 
 
+    /* ============================= */
+    /* ACTIVAR EDITAR SITE */
+    /* ============================= */
+
+    if (actividad.siteManual === true) {
+
+        activarBotonEditarSite(
+            actividad
+        );
+
+    }
+
+
+    /* ============================= */
+    /* MOSTRAR MODAL */
+    /* ============================= */
+
     modal.style.display =
         "flex";
 }
@@ -1646,6 +2990,9 @@ window.verDetalleActividad =
 
 window.descargarZip =
     descargarZip;
+
+window.editarEquipoManualDetalle =
+    editarEquipoManualDetalle;
 
 /* ============================= */
 /* MODAL ZIP */
@@ -1799,10 +3146,6 @@ async function init() {
         sesion
     );
 
-    document.body.classList.add(
-        "sesion-validada"
-    );
-
     if (initialLoading) {
 
         initialLoading.remove();
@@ -1814,6 +3157,10 @@ async function init() {
     );
 
     await cargarDatos();
+
+    await cargarSites();
+
+    await cargarEquiposCatalogo();
 
     ocultarCarga();
 
